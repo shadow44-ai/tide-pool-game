@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f7d6b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Tide Pool Match</title>
+<meta name="claude:search" content="A memory card-matching game. Flip two cards at a time to find all eight pairs of sea creatures in as few moves as possible. Cards flip with a 3D CSS animation, and the page tracks moves, time and best score. Similar to Concentration or Pairs.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e6f2ee; --ink:#12303a; --muted:#4a6b73; --card-back:#2f7d6b; --card-back-2:#256656;
+  --card-face:#fffaf0; --accent:#f2c94c; --match:#f4a9a0; --panel:#f6fbf9;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e2229; --ink:#e8f3ef; --muted:#9bb8bd; --card-back:#2f7d6b; --card-back-2:#1f5a4d;
+    --card-face:#1b3a44; --accent:#f2c94c; --match:#7a4a52; --panel:#14303a;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e2229; --ink:#e8f3ef; --muted:#9bb8bd; --card-back:#2f7d6b; --card-back-2:#1f5a4d;
+  --card-face:#1b3a44; --accent:#f2c94c; --match:#7a4a52; --panel:#14303a;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100vh;min-height:100dvh;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overflow-x:hidden;background:var(--bg);color:var(--ink);font-family:"Fredoka",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:20px 14px 32px}
+main{width:100%;max-width:min(460px,max(280px,calc(100dvh - 300px)))}
+h1{font-size:2rem;font-weight:700;margin:0 0 4px;letter-spacing:.01em}
+.sub{margin:0 0 16px;color:var(--muted);font-size:1rem}
+.stats{display:flex;gap:10px;margin-bottom:16px}
+.stat{flex:1;background:var(--panel);border-radius:14px;padding:8px 10px;text-align:center}
+.stat b{display:block;font-size:1.4rem;font-weight:600;line-height:1.2}
+.stat span{font-size:.8rem;color:var(--muted)}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;perspective:900px}
+.card{aspect-ratio:1;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;border:0;padding:0;background:none;cursor:pointer;position:relative;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,.7,.3,1);border-radius:16px;font:inherit}
+.card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.card.flipped,.card.matched{transform:rotateY(180deg)}
+.face,.back{position:absolute;inset:0;border-radius:16px;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.back{background:repeating-radial-gradient(circle at 50% 120%,var(--card-back) 0 8px,var(--card-back-2) 8px 10px);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.back::after{content:"";width:34%;height:34%;border-radius:50%;border:3px solid rgba(255,255,255,.55)}
+.face{background:var(--card-face);transform:rotateY(180deg);font-size:clamp(1.9rem,11vw,2.9rem);box-shadow:inset 0 -4px 0 rgba(0,0,0,.08)}
+.card.matched .face{background:var(--match);animation:pop .4s ease}
+@keyframes pop{50%{transform:rotateY(180deg) scale(1.1)}}
+.card.shake{animation:shake .35s}
+@keyframes shake{25%{transform:rotateY(180deg) translateX(-5px)}75%{transform:rotateY(180deg) translateX(5px)}}
+.actions{display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:10px}
+.btn{background:var(--accent);color:#12303a;border:0;border-radius:999px;padding:10px 22px;font:600 1rem "Fredoka",system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.2)}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.msg{color:var(--muted);font-size:.95rem;margin:0;min-height:1.3em}
+.win{display:none;margin-top:16px;background:var(--panel);border-radius:16px;padding:16px;text-align:center}
+.win.show{display:block}
+.win h2{margin:0 0 4px;font-size:1.4rem}
+.win p{margin:0;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.card{transition:none}.card.matched .face,.card.shake{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tide Pool Match</h1>
+  <p class="sub">Flip two cards at a time and find all eight pairs.</p>
+  <div class="stats">
+    <div class="stat"><b id="moves">0</b><span>Moves</span></div>
+    <div class="stat"><b id="time">0:00</b><span>Time</span></div>
+    <div class="stat"><b id="best">–</b><span>Best moves</span></div>
+  </div>
+  <div class="board" id="board" aria-label="Card board"></div>
+  <div class="actions">
+    <p class="msg" id="msg">Tap a card to start.</p>
+    <button class="btn" id="restart" type="button">New game</button>
+  </div>
+  <div class="win" id="win" role="status">
+    <h2>Pool cleared!</h2>
+    <p id="winText"></p>
+  </div>
+</main>
+<script>
+(function(){
+  var ICONS=["🐙","🦀","🐠","🐚","⭐","🐢","🦑","🐬"];
+  var board=document.getElementById("board"),movesEl=document.getElementById("moves"),timeEl=document.getElementById("time"),
+      bestEl=document.getElementById("best"),msg=document.getElementById("msg"),win=document.getElementById("win"),winText=document.getElementById("winText");
+  var first=null,lock=false,moves=0,matched=0,timer=null,seconds=0,started=false,best=null;
+  try{var b=localStorage.getItem("tidepool-best");if(b){best=parseInt(b,10);bestEl.textContent=best;}}catch(e){}
+
+  function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+  function fmt(s){return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+
+  function start(){
+    clearInterval(timer);first=null;lock=false;moves=0;matched=0;seconds=0;started=false;
+    movesEl.textContent="0";timeEl.textContent="0:00";msg.textContent="Tap a card to start.";win.classList.remove("show");
+    board.innerHTML="";
+    shuffle(ICONS.concat(ICONS)).forEach(function(icon,i){
+      var c=document.createElement("button");
+      c.type="button";c.className="card";c.dataset.icon=icon;c.setAttribute("aria-label","Card "+(i+1)+", face down");
+      c.innerHTML='<span class="back"></span><span class="face" aria-hidden="true">'+icon+'</span>';
+      c.addEventListener("click",function(){flip(c);});
+      board.appendChild(c);
+    });
+  }
+
+  function flip(c){
+    if(lock||c.classList.contains("flipped")||c.classList.contains("matched"))return;
+    if(!started){started=true;timer=setInterval(function(){seconds++;timeEl.textContent=fmt(seconds);},1000);}
+    c.classList.add("flipped");
+    c.setAttribute("aria-label","Card showing "+c.dataset.icon);
+    if(!first){first=c;msg.textContent="Now find its match.";return;}
+    moves++;movesEl.textContent=moves;
+    var a=first,bb=c;first=null;
+    if(a.dataset.icon===bb.dataset.icon){
+      a.classList.replace("flipped","matched");bb.classList.replace("flipped","matched");
+      matched++;msg.textContent="A pair!";
+      if(matched===ICONS.length)finish();
+    }else{
+      lock=true;msg.textContent="Not a match. Try again.";
+      setTimeout(function(){
+        a.classList.add("shake");bb.classList.add("shake");
+        setTimeout(function(){
+          [a,bb].forEach(function(x){x.classList.remove("flipped","shake");x.setAttribute("aria-label","Card face down");});
+          lock=false;
+        },350);
+      },500);
+    }
+  }
+
+  function finish(){
+    clearInterval(timer);
+    var record=best===null||moves<best;
+    if(record){best=moves;bestEl.textContent=best;try{localStorage.setItem("tidepool-best",String(best));}catch(e){}}
+    msg.textContent="All pairs found.";
+    winText.textContent="You finished in "+moves+" moves and "+fmt(seconds)+(record?". That’s your best score.":".");
+    win.classList.add("show");
+  }
+
+  document.getElementById("restart").addEventListener("click",start);
+  start();
+})();
+</script>
+</body>
+</html>
